@@ -1,6 +1,4 @@
-"""业务路由汇总：所有模块共用一套资源路由，由领域服务完成分派。"""
-from __future__ import annotations
+"""业务路由汇总：专用时效/诊断路由先注册，通用资源路由兜底各模块 CRUD。"""
+from app.routers import center, resource
 
-from app.routers import resource
-
-ROUTERS = [resource]
+ROUTERS = [center, resource]

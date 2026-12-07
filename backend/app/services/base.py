@@ -10,11 +10,17 @@ class BaseModuleService:
     MODULE = ""
     ENTITY = ""
     LIST_FIELDS: list[str] = []
+    #: 不在列表列配置中、但登记/更正时允许持久化的领域扩展字段。
+    EXTRA_FIELDS: list[str] = []
     REQUIRED_FIELDS: list[str] = []
     STATUS_ORDER: list[str] = []
     ACTION_RULES: dict[str, str] = {}
     NEGATIVE_ACTIONS: list[str] = []
     ACTION_HOLD = None
+
+    def editable_fields(self) -> list[str]:
+        """登记与更正时允许写入的全部字段（列表字段 + 领域扩展字段）。"""
+        return [*self.LIST_FIELDS, *self.EXTRA_FIELDS]
 
     def list_entries(
         self,
@@ -57,13 +63,34 @@ class BaseModuleService:
             return None, missing
         rows = store.rows(self.MODULE)
         entry = {"id": max((int(row.get("id", 0)) for row in rows), default=0) + 1}
-        entry.update({field: values.get(field) for field in self.LIST_FIELDS})
+        entry.update({field: values.get(field) for field in self.editable_fields()})
         entry["status"] = self.STATUS_ORDER[0]
         entry["pending"] = True
         entry["abnormal"] = False
         rows.append(entry)
         self.after_create(entry)
         return entry, []
+
+    def update_entry(self, entry_id: int, values: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
+        """更正登记字段；业务校验与留痕由子类的 after_update 扩展。"""
+        with store.edit(self.MODULE):
+            return self._update_entry(entry_id, values)
+
+    def _update_entry(self, entry_id: int, values: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
+        entry = store.find(self.MODULE, entry_id)
+        if entry is None:
+            return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
+        allowed = set(self.editable_fields())
+        changed: dict[str, Any] = {}
+        for field, value in (values or {}).items():
+            if field not in allowed or value is None:
+                continue
+            if str(value) != str(entry.get(field, "")):
+                changed[field] = value
+        if changed:
+            entry.update(changed)
+            self.after_update(entry, changed)
+        return entry, f"{self.ENTITY}已更新"
 
     def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
         with store.edit(self.MODULE):
@@ -108,6 +135,9 @@ class BaseModuleService:
 
 
     def after_create(self, entry):
+        pass
+
+    def after_update(self, entry, changed):
         pass
 
     def after_action(self, entry, action):

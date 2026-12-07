@@ -6,6 +6,7 @@ from app.services.device import DeviceService
 from app.services.parameter import ParameterService
 from app.services.model import ModelService
 from app.services.prediction import PredictionService
+from app.services.diagnosis import DiagnosisService
 from app.services.review import ReviewService
 from app.services.repair_log import RepairLogService
 from app.services.sensor import SensorService
@@ -28,6 +29,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "parameter": ParameterService(),
     "model": ModelService(),
     "prediction": PredictionService(),
+    "diagnosis": DiagnosisService(),
     "review": ReviewService(),
     "repair_log": RepairLogService(),
     "sensor": SensorService(),
